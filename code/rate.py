@@ -20,25 +20,35 @@ class SmoothScrollingSpikeTrain(Scene):
         intensity_text = always_redraw(lambda: Text(f"Intensity: {int(intensity.get_value())}", font_size=36).next_to(pixel_box, DOWN))
 
         # The Timeline Window
-        timeline = NumberLine(x_range=[0, 10, 1], length=7, include_numbers=False)
+        timeline = NumberLine(x_range=[0, 10, 1], length=7, include_numbers=False, include_ticks=False)
         timeline.shift(RIGHT * 2.5)
-        timeline_label = Text("Time ->" ,font_size=30).next_to(timeline, DOWN*2)
+        timeline.shift(DOWN)
+        timeline_label = Text("spike train" ,font_size=30).next_to(timeline, DOWN)
         
         gen_line = DashedLine(
-            start=timeline.get_left() + UP * 0.6,
-            end=timeline.get_left() + DOWN * 0.6,
+            start=timeline.get_left() + UP * 2,
+            end=timeline.get_left(),
             color=RED
         )
-        gen_label = Text("Spike Generator", font_size=10, color=RED).next_to(gen_line, DOWN)
+        #gen_label = Text("Spike Generator", font_size=10, color=RED).next_to(gen_line, DOWN)
+        mask = Rectangle(
+            width=0.5,                # narrow bar
+            height=gen_line.height*2, # tall enough to cover spikes
+            fill_color=BLACK,
+            fill_opacity=1,
+            stroke_opacity=0
+        )
+        mask.next_to(timeline.get_right(), RIGHT, buff=-0.1)
 
-        self.play(FadeIn(pixel_box), FadeIn(pixel_label), FadeIn(intensity_text))
+        self.play(Create(pixel_box), FadeIn(pixel_label), FadeIn(intensity_text))
         self.play(pixel_box.animate.shift(LEFT * 4),pixel_label.animate.shift(LEFT*4))
-        self.play(Create(timeline), FadeIn(timeline_label), Create(gen_line), FadeIn(gen_label))
+        self.play(Create(timeline), FadeIn(timeline_label), Create(gen_line))
         self.wait(0.5)
 
         # 2. Scrolling & Smooth Generation Logic
         moving_spikes = VGroup()
         self.add(moving_spikes)
+        self.add(mask)
 
         self.last_spike_time = 0 
         
@@ -69,8 +79,8 @@ class SmoothScrollingSpikeTrain(Scene):
                 jitter = random.uniform(-0.01, 0.01) # Subtle noise for biological realism
                 if self.last_spike_time >= min_interval + jitter:
                     new_spike = Line(
-                        start=timeline.get_left() + UP * 0.4,
-                        end=timeline.get_left() + DOWN * 0.4,
+                        start=timeline.get_left() + UP * 1.6,
+                        end=timeline.get_left(),
                         color=YELLOW,
                         stroke_width=4
                     )
@@ -88,15 +98,16 @@ class SmoothScrollingSpikeTrain(Scene):
         self.play(
             intensity.animate.set_value(127),
             run_time=10.0,
-            rate_func=smooth # Natural acceleration profile
+            rate_func=rush_from # Natural acceleration profile
         )
 
         self.wait(5)
         self.play(
             intensity.animate.set_value(255),
             run_time=6.0,
-            rate_func=smooth # Natural acceleration profile
-        )
+            rate_func=there_and_back_with_pause,
+            pause_ratio=0.5
+            )
 
         # Phase 3: Maintain maximum saturation to showcase maximum spike density
         self.wait(10) 

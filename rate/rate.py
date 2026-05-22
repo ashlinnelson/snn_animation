@@ -1,75 +1,72 @@
 from manim import *
 import random
 
-class ScrollingSpikeTrain(Scene):
+
+class SmoothScrollingSpikeTrain(Scene):
     def construct(self):
-        title = Text("Rate Coding: Spikes Moving Left to Right").to_edge(UP)
+        title = Text("Rate Coding").to_edge(UP)
         self.play(Write(title))
 
         # 1. Visual Elements Setup
-        # The Input Pixel
-        pixel_box = Square(side_length=2, fill_opacity=1, fill_color=BLACK, stroke_color=WHITE)
-        pixel_box.shift(LEFT * 4)
-        pixel_label = Text("Pixel").next_to(pixel_box, UP)
+        pixel_box = Square(side_length=2, fill_opacity=1, fill_color=BLACK, stroke_color=BLUE)
+        # pixel_box.shift(LEFT * 4)
+        pixel_label = Text("Pixel", font_size=48).next_to(pixel_box, UP)
         
-        # Intensity Tracker
+        # Continuous Intensity Tracker
         intensity = ValueTracker(0)
-        intensity_text = always_redraw(lambda: Text(f"Intensity: {int(intensity.get_value())}").next_to(pixel_box, DOWN))
+        
+        # Link background color change directly to the intensity value dynamically
+        pixel_box.add_updater(lambda m: m.set_fill(color=WHITE, opacity=intensity.get_value() / 255.0))
+        intensity_text = always_redraw(lambda: Text(f"Intensity: {int(intensity.get_value())}", font_size=36).next_to(pixel_box, DOWN))
 
-        # The Timeline Window (where spikes will scroll)
+        # The Timeline Window
         timeline = NumberLine(x_range=[0, 10, 1], length=7, include_numbers=False)
         timeline.shift(RIGHT * 2.5)
-        timeline_label = Text("Time (Spike Train)").next_to(timeline, UP)
+        timeline_label = Text("Time ->" ,font_size=30).next_to(timeline, DOWN*2)
         
-        # Generator Line (the point on the left where spikes are born)
         gen_line = DashedLine(
             start=timeline.get_left() + UP * 0.6,
             end=timeline.get_left() + DOWN * 0.6,
             color=RED
         )
-        gen_label = Text("Spike Generator", font_size=14, color=RED).next_to(gen_line, DOWN)
+        gen_label = Text("Spike Generator", font_size=10, color=RED).next_to(gen_line, DOWN)
 
         self.play(FadeIn(pixel_box), FadeIn(pixel_label), FadeIn(intensity_text))
+        self.play(pixel_box.animate.shift(LEFT * 4),pixel_label.animate.shift(LEFT*4))
         self.play(Create(timeline), FadeIn(timeline_label), Create(gen_line), FadeIn(gen_label))
         self.wait(0.5)
 
-        # 2. Scrolling & Dynamic Generation Logic
+        # 2. Scrolling & Smooth Generation Logic
         moving_spikes = VGroup()
         self.add(moving_spikes)
 
-        # We track time manually inside the updater to handle generation intervals
         self.last_spike_time = 0 
         
-        def scroll_and_generate(mob, dt):
-            # Speed of the scrolling spikes (units per second)
-            scroll_speed = 1.0 
+        def scroll_and_generate_smooth(mob, dt):
+            scroll_speed = 1
             
-            # Step A: Move all existing spikes to the right
+            # Step A: Move all existing spikes to the right smoothly
             for spike in mob:
                 spike.shift(RIGHT * scroll_speed * dt)
                 
-            # Step B: Remove spikes that scroll past the end of the timeline window
+            # Step B: Remove spikes that move past the timeline window
             for spike in mob:
                 if spike.get_center()[0] > timeline.get_right()[0]:
                     mob.remove(spike)
             
-            # Step C: Determine firing probability based on current pixel intensity
-            # Higher intensity = lower required interval between spikes
+            # Step C: Read the current interpolated intensity value
             current_intensity = intensity.get_value()
-            if current_intensity == 0:
-                return # No spikes generated when dark
+            if current_intensity < 5:  # Safe lower bound threshold for silencing
+                return 
                 
-            # Map intensity (0-255) to a minimum waiting interval between spikes (seconds)
-            # Max intensity fires frequently; low intensity fires sparsely
-            min_interval = interpolate(0.6, 0.08, current_intensity / 255.0)
+            # Maps intensity smoothly from 0 to 255 into a generation interval window
+            min_interval = interpolate(0.8, 0.08, current_intensity / 255.0)
             
-            # Accumulate time elapsed since last spike creation
             self.last_spike_time += dt
             
-            # If enough time has passed, generate a new spike at the red generator line
+            # If the smooth waiting interval criteria is met, spawn a new spike
             if self.last_spike_time >= min_interval:
-                # Add a tiny bit of biological noise/jitter so it doesn't look purely mechanical
-                jitter = random.uniform(-0.02, 0.02)
+                jitter = random.uniform(-0.01, 0.01) # Subtle noise for biological realism
                 if self.last_spike_time >= min_interval + jitter:
                     new_spike = Line(
                         start=timeline.get_left() + UP * 0.4,
@@ -78,30 +75,33 @@ class ScrollingSpikeTrain(Scene):
                         stroke_width=4
                     )
                     mob.add(new_spike)
-                    self.last_spike_time = 0 # Reset interval clock
+                    self.last_spike_time = 0 
 
-        # Attach the live frame-by-frame scrolling updater
-        moving_spikes.add_updater(scroll_and_generate)
+        # Attach the live frame-by-frame continuous updater
+        moving_spikes.add_updater(scroll_and_generate_smooth)
 
-        # Phase 1: Keep it dark (0 intensity) - No spikes should appear
-        self.wait(2)
+        # Phase 1: Hold at 0 intensity (Silent state)
+        self.wait(5)
 
-        # Phase 2: Transition to Low Intensity (75) - Sparse spikes start scrolling
+        # Phase 2: Smoothly ramp intensity from 0 up to 255 continuously over 6 seconds
+        # The pixel box color and spike density update step-free during this runtime
         self.play(
-            pixel_box.animate.set_fill(color=GRAY, opacity=0.3),
-            intensity.animate.set_value(75),
-            run_time=1.5
+            intensity.animate.set_value(127),
+            run_time=10.0,
+            rate_func=smooth # Natural acceleration profile
         )
-        self.wait(4) # Let them scroll across the screen
 
-        # Phase 3: Transition to High Intensity (255) - Burst of dense spikes enters
+        self.wait(5)
         self.play(
-            pixel_box.animate.set_fill(color=WHITE, opacity=1),
             intensity.animate.set_value(255),
-            run_time=1.5
+            run_time=6.0,
+            rate_func=smooth # Natural acceleration profile
         )
-        self.wait(5) # Watch the dense spike train scroll through
 
-        # Clean up updater at the end of the scene
-        moving_spikes.remove_updater(scroll_and_generate)
-        self.wait(1)
+        # Phase 3: Maintain maximum saturation to showcase maximum spike density
+        self.wait(10) 
+
+        # Clean up updater
+        moving_spikes.remove_updater(scroll_and_generate_smooth)
+        pixel_box.clear_updaters()
+        #self.wait(1)

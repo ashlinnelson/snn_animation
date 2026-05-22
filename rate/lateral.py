@@ -51,8 +51,7 @@ class LateralInhibitionHomeostasis(Scene):
         )
 
         # 4. Homeostasis (Winner's threshold increases)
-        homeostasis_label = Text("Adaptive Threshold (+)", color=RED, font_size=24).next_to(thresholds[1], UP)
-        
+        homeostasis_label = Text("Adaptive Threshold (+)", color=RED, font_size=22).next_to(neurons[1], DOWN, buff=0.6)        
         self.play(
             voltages[1].animate.stretch_to_fit_height(0.1).align_to(voltages[1], DOWN), # Winner resets
             neurons[1].animate.set_fill(BLUE, opacity=0.2), # Neuron dims

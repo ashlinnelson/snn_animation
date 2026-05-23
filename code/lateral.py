@@ -2,12 +2,10 @@ from manim import *
 
 class LateralInhibitionHomeostasis(Scene):
     def construct(self):
-        title = Text("Lateral Inhibition & Homeostasis").to_edge(UP)
-        self.play(Write(title))
 
         # 1. Setup Neurons and Voltage Bars
         neurons = VGroup(*[Circle(radius=0.5, color=BLUE, fill_opacity=0.2) for _ in range(3)])
-        neurons.arrange(RIGHT, buff=2).shift(DOWN * 1)
+        neurons.arrange(RIGHT, buff=2).shift(DOWN * 1.5)
         
         # Voltage bars (Rectangles that will grow)
         voltages = VGroup(*[Rectangle(width=0.4, height=0.1, color=YELLOW, fill_opacity=1) for _ in range(3)])
@@ -43,25 +41,30 @@ class LateralInhibitionHomeostasis(Scene):
         
         self.play(Create(inhibition_left), Create(inhibition_right))
         
+        title = Text("Lateral Inhibition").next_to(neurons[1], DOWN, buff=0.6)
+        self.play(FadeIn(title), runtime = 0.5)
+        
         # Neighbors' voltages crash
         self.play(
             voltages[0].animate.stretch_to_fit_height(0.1).align_to(voltages[0], DOWN).set_color(GRAY),
             voltages[2].animate.stretch_to_fit_height(0.1).align_to(voltages[2], DOWN).set_color(GRAY),
             run_time=0.5
         )
+        self.play(FadeOut(title))
 
         # 4. Homeostasis (Winner's threshold increases)
-        homeostasis_label = Text("Adaptive Threshold (+)", color=RED, font_size=22).next_to(neurons[1], DOWN, buff=0.6)        
+        homeostasis_label = Text("Adaptive Threshold").next_to(thresholds[1], UP, buff=0.6)        
         self.play(
             voltages[1].animate.stretch_to_fit_height(0.1).align_to(voltages[1], DOWN), # Winner resets
             neurons[1].animate.set_fill(BLUE, opacity=0.2), # Neuron dims
             FadeOut(inhibition_left), FadeOut(inhibition_right),
             run_time=0.5
         )
-        
+        self.play(Flash(thresholds[1], color=RED, line_length=0.4, flash_radius=0.4))
+        self.play(FadeIn(homeostasis_label), run_time=0.5)
         # Move the threshold up
         self.play(
             thresholds[1].animate.shift(UP * 0.5),
-            Write(homeostasis_label)
+            homeostasis_label.animate.shift(UP*0.5)
         )
         self.wait(2)

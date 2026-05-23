@@ -1,0 +1,125 @@
+from manim import *
+import numpy as np
+
+class TraceSTDP(Scene):
+    def construct(self):
+        # ---------------------------------------------------------
+        # PART 1: THE SETUP (Neurons + Graph)
+        # ---------------------------------------------------------
+        
+        # 1. Top Half: Neurons
+        neuron_group = VGroup()
+        neuron_pre = Circle(radius=0.5, color=BLUE, fill_opacity=0.2).move_to(UP * 2.5 + LEFT * 4)
+        neuron_post = Circle(radius=0.5, color=RED, fill_opacity=0.2).move_to(UP * 2.5 + RIGHT * 4)
+        
+        label_pre = Text("Pre", font_size=30).next_to(neuron_pre, UP)
+        label_post = Text("Post", font_size=30).next_to(neuron_post, UP)
+        
+        synapse = Line(neuron_pre.get_right(), neuron_post.get_left(), color=WHITE, stroke_width=4)
+        weight_label = MathTex("w").next_to(synapse, UP)
+        
+        neuron_group.add(neuron_pre, neuron_post, label_pre, label_post, synapse, weight_label)
+        
+        # 2. Bottom Half: Trace Graph
+        ax = Axes(
+            x_range=[0, 8, 1],
+            y_range=[0, 1.2, 0.2],
+            x_length=8,
+            y_length=3,
+            axis_config={"include_numbers": False},
+            tips=False
+        ).move_to(DOWN * 1.5)
+        
+        ax_labels = ax.get_axis_labels(x_label="Time", y_label="x_{pre}")
+        
+        # The Target Threshold (x_tar) - FIXED LINE
+        x_tar_val = 0.4
+        x_tar_line = DashedLine(
+            start=ax.c2p(0, x_tar_val), 
+            end=ax.c2p(8, x_tar_val), 
+            color=GRAY
+        )
+        x_tar_label = MathTex("x_{tar}").next_to(x_tar_line, RIGHT).set_color(GRAY)
+        
+        self.play(FadeIn(neuron_group))
+        self.play(Create(ax), Write(ax_labels))
+        self.play(Create(x_tar_line), Write(x_tar_label))
+        self.wait(1)
+
+        # ---------------------------------------------------------
+        # PART 2: THE PRESYNAPTIC SPIKE & TRACE JUMP
+        # ---------------------------------------------------------
+        
+        explain_text = Tex("1. Pre-spike arrives $\\rightarrow$ $x_{pre}$ jumps by 1").to_edge(UP)
+        self.play(Write(explain_text))
+        
+        # Spike travels
+        spike_pre = Dot(color=YELLOW, radius=0.1)
+        spike_pre.move_to(neuron_pre.get_right())
+        
+        self.play(FadeIn(spike_pre, run_time=0.2))
+        self.play(MoveAlongPath(spike_pre, synapse, run_time=0.5, rate_func=linear))
+        self.play(FadeOut(spike_pre, run_time=0.2))
+        
+        # Trace Jumps up at t=1
+        trace_t1 = ax.plot(lambda x: 0, x_range=[0, 1], color=YELLOW)
+        trace_jump = Line(ax.c2p(1, 0), ax.c2p(1, 1), color=YELLOW)
+        
+        self.play(Create(trace_t1, run_time=0.5))
+        self.play(Create(trace_jump, run_time=0.2))
+        self.wait(1)
+
+        # ---------------------------------------------------------
+        # PART 3: EARLY POST-SPIKE (WEIGHT INCREASE)
+        # ---------------------------------------------------------
+        self.play(Transform(explain_text, Tex("2. Post-spike while $x_{pre} > x_{tar}$ $\\rightarrow$ Weight Increases").to_edge(UP)))
+        
+        # Trace decays until t=2
+        decay_func = lambda x: np.exp(-(x-1))
+        trace_decay_early = ax.plot(decay_func, x_range=[1, 2], color=YELLOW)
+        self.play(Create(trace_decay_early, run_time=1))
+        
+        # Post fires!
+        self.play(Flash(neuron_post, color=RED, line_length=0.3))
+        
+        # Highlight that x_pre > x_tar
+        dot_early = Dot(ax.c2p(2, decay_func(2)), color=GREEN)
+        self.play(FadeIn(dot_early))
+        
+        weight_up = MathTex("w \\uparrow").next_to(synapse, UP).set_color(GREEN)
+        self.play(
+            synapse.animate.set_stroke(width=8, color=GREEN),
+            Transform(weight_label, weight_up)
+        )
+        self.wait(1.5)
+
+        # ---------------------------------------------------------
+        # PART 4: LATE POST-SPIKE (WEIGHT DECREASE)
+        # ---------------------------------------------------------
+        self.play(Transform(explain_text, Tex("3. Later Post-spike while $x_{pre} < x_{tar}$ $\\rightarrow$ Weight Decreases").to_edge(UP)))
+        self.play(synapse.animate.set_stroke(width=4, color=WHITE)) # Reset visual
+        
+        # Trace continues to decay until t=5
+        trace_decay_late = ax.plot(decay_func, x_range=[2, 5], color=YELLOW)
+        self.play(Create(trace_decay_late, run_time=2))
+        
+        # Post fires again!
+        self.play(Flash(neuron_post, color=RED, line_length=0.3))
+        
+        # Highlight that x_pre < x_tar
+        dot_late = Dot(ax.c2p(5, decay_func(5)), color=RED)
+        self.play(FadeIn(dot_late))
+        
+        weight_down = MathTex("w \\downarrow").next_to(synapse, UP).set_color(RED)
+        weak_synapse = DashedLine(neuron_pre.get_right(), neuron_post.get_left(), color=RED, stroke_width=2)
+        
+        self.play(
+            Transform(synapse, weak_synapse),
+            Transform(weight_label, weight_down)
+        )
+        
+        # Finish the trace curve
+        trace_finish = ax.plot(decay_func, x_range=[5, 8], color=YELLOW)
+        self.play(Create(trace_finish, run_time=1.5))
+        
+        self.wait(2)

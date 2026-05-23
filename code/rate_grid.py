@@ -30,7 +30,7 @@ class GridScrollingSpikeTrain(Scene):
             grid.add(pixel)
             
         grid.arrange_in_grid(rows=ROWS, cols=COLS, buff=0.1)
-        # grid.to_edge(LEFT, buff=1.5)
+        grid.shift(DOWN*0.4)
         grid_label = Text("Input Image", font_size=30).next_to(grid, UP)
 
         # Create Timelines Column
@@ -67,13 +67,42 @@ class GridScrollingSpikeTrain(Scene):
         timelines_group.to_edge(RIGHT, buff=1.0)
         
         # Shift the whole group down slightly if it clashes with the title
-        timelines_group.shift(DOWN * 0.2)
+        timelines_group.shift(DOWN * 0.4)
         
         timelines_label = Text("Spike Trains", font_size=30).next_to(timelines_group, UP)
 
         self.play(FadeIn(grid), FadeIn(grid_label))
         self.play(grid.animate.to_edge(LEFT, buff=2), grid_label.animate.to_edge(LEFT, buff=2))
         self.play(Create(timelines_group), FadeIn(timelines_label))
+        # self.wait(0.5)
+        
+        # --- 1.5 Create Translucent Curved Connection Arrows ---
+        connections = VGroup()
+        
+        # zip() lets us pair up each pixel with its corresponding timeline
+        for pixel, timeline in zip(pixels, timelines):
+            
+            conn_line = CurvedArrow(
+                start_point=pixel.get_center(),
+                end_point=timeline.get_left() + UP * 0.15, 
+                angle=-TAU/8,  
+                color=BLUE,         # Use 'color' instead of 'stroke_color' to color both line and tip
+                stroke_width=5,
+                tip_length=0.15     # Added this back to keep the arrowhead from getting too fat!
+            )
+            
+            # 1. Make the line itself translucent (without filling the inside area)
+            conn_line.set_stroke(opacity=0.4)
+            
+            # 2. Target the arrowhead specifically and make it translucent
+            conn_line.get_tip().set_opacity(0.4)
+            
+            connections.add(conn_line)
+            
+        # Push the arrows to the background so they don't draw over your pixels or masks
+        connections.set_z_index(-1)
+        
+        self.play(Create(connections), run_time=1.5, lag_ratio=0.1)
         self.wait(0.5)
 
         # --- 2. Scrolling & Smooth Generation Logic ---
@@ -127,7 +156,7 @@ class GridScrollingSpikeTrain(Scene):
         self.add(spike_groups)
 
         # --- Phase 1: Hold at 0 intensity ---
-        self.wait(2)
+        # self.wait(2)
 
         # --- Phase 2: Animate intensities independently ---
         animations = []
